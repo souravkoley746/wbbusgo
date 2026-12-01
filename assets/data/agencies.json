@@ -1,0 +1,16 @@
+{
+  "agencies": [
+    {
+      "agency_id": "agency_south_bengal_state_transport_corporation",
+      "name": "South Bengal State Transport Corporation"
+    },
+    {
+      "agency_id": "agency_west_bengal_transport_corporation",
+      "name": "West Bengal Transport Corporation"
+    },
+    {
+      "agency_id": "agency_north_bengal_state_transport_corporation",
+      "name": "North Bengal State Transport Corporation"
+    }
+  ]
+}

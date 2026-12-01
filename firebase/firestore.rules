@@ -1,0 +1,112 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isValidLat(v) {
+      return v is number && v >= -90 && v <= 90;
+    }
+
+    function isValidLon(v) {
+      return v is number && v >= -180 && v <= 180;
+    }
+
+    // Public read access for transport dataset catalog (buses, routes, stops, schedules)
+    match /buses/{busId} {
+      allow read: if true;
+      allow write: if request.auth != null && request.auth.token.admin == true;
+    }
+
+    match /routes/{routeId} {
+      allow read: if true;
+      allow write: if request.auth != null && request.auth.token.admin == true;
+    }
+
+    match /stops/{stopId} {
+      allow read: if true;
+      allow write: if request.auth != null && request.auth.token.admin == true;
+    }
+
+    // Crowdsourced Live Tracking Contributions
+    // Each passenger device can ONLY write to a document matching its own Firebase Auth UID
+    // and must provide valid GPS coordinates & accuracy bounds.
+    match /ride_sessions/{busId}/active/{sessionId} {
+      allow read: if true;
+      allow create, update: if request.auth != null
+        && request.auth.uid == sessionId
+        && isValidLat(request.resource.data.latitude)
+        && isValidLon(request.resource.data.longitude)
+        && request.resource.data.accuracyMeters is number
+        && request.resource.data.accuracyMeters >= 0
+        && request.resource.data.accuracyMeters <= 5000;
+      allow delete: if request.auth != null && request.auth.uid == sessionId;
+    }
+
+    match /bus_live_contributions/{busId}/contributions/{sessionId} {
+      allow read: if true;
+      allow create, update: if request.auth != null
+        && request.auth.uid == sessionId
+        && isValidLat(request.resource.data.latitude)
+        && isValidLon(request.resource.data.longitude);
+      allow delete: if request.auth != null && request.auth.uid == sessionId;
+    }
+
+    // Shared 3-minute traffic cache across all users (prevents duplicate TomTom calls)
+    match /traffic_cache/{routeId} {
+      allow read: if true;
+      allow create, update: if request.auth != null
+        && routeId.matches('^[a-zA-Z0-9_-]{1,80}$')
+        && request.resource.data.keys().hasOnly(['cachedAtMs', 'payload'])
+        && request.resource.data.cachedAtMs is number
+        && request.resource.data.payload is map
+        && request.resource.data.payload.keys().hasOnly([
+          'lengthInMeters', 'travelTimeInSeconds',
+          'noTrafficTravelTimeInSeconds', 'trafficDelayInSeconds', 'incidents'
+        ]);
+      allow delete: if false;
+    }
+
+    // Shared 1-week (7-day) real stop arrival history recorded from live riders
+    // Enforces strict schema, valid YYYY-MM-DD dateKey, valid HH:mm time, and no client deletes.
+    match /stop_arrival_history/{busId}/stops/{stopId}/days/{dateKey} {
+      allow read: if true;
+      allow create, update: if request.auth != null
+        && dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && request.resource.data.keys().hasOnly([
+          'dateKey', 'scheduledTime', 'actualTime', 'delayMinutes',
+          'isLive', 'recordedAt', 'expireAt'
+        ])
+        && request.resource.data.dateKey == dateKey
+        && request.resource.data.isLive == true
+        && request.resource.data.actualTime is string
+        && request.resource.data.actualTime.matches('^[0-2][0-9]:[0-5][0-9]$');
+      allow delete: if false;
+    }
+
+    // Passenger Feedback & Support (requires anonymous/authenticated session + bounded payload)
+    match /passenger_feedback/{feedbackId} {
+      allow create: if request.auth != null
+        && request.resource.data.keys().size() <= 10;
+      allow read, update, delete: if request.auth != null
+        && (
+          request.auth.token.admin == true
+          || (
+            request.auth.token.firebase.sign_in_provider != 'anonymous'
+            && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+            && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.isActive == true
+          )
+        );
+    }
+
+    // Admin Users Management (locked: no client can create or delete admin records)
+    match /admins/{adminUid} {
+      allow read: if request.auth != null && request.auth.uid == adminUid;
+      allow update: if request.auth != null
+        && request.auth.uid == adminUid
+        && request.auth.token.firebase.sign_in_provider != 'anonymous'
+        && exists(/databases/$(database)/documents/admins/$(adminUid))
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.isActive == resource.data.isActive;
+      allow create, delete: if false;
+    }
+  }
+}
