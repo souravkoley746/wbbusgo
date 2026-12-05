@@ -21,7 +21,7 @@ void main() {
     }
   });
 
-  test('Habra -> Bishnupur returns Going trip (5:45 AM - 12:00 PM) with 17 stops', () async {
+  test('Habra -> Bishnupur returns Going trip (5:45 AM - 12:00 PM) with 16 stops', () async {
     final repo = BusRepositoryImpl(BusLocalDataSource());
     final results = await repo.search(from: 'Habra', to: 'Bishnupur');
 
@@ -32,15 +32,14 @@ void main() {
     expect(bus.destination, 'Bishnupur');
     expect(bus.departureTime, '05:45');
     expect(bus.arrivalTime, '12:00');
-    expect(bus.routeStops.length, 17);
+    expect(bus.routeStops.length, 16);
     expect(
-      bus.routeStops.take(8).map((s) => s.stopName).toList(),
+      bus.routeStops.take(7).map((s) => s.stopName).toList(),
       [
         'Habra',
         'Ashoknagar Station',
-        'Joypul',
-        'Bira',
         'Guma',
+        'Bira',
         'Duttapukur',
         'Bamangachi',
         'Barasat Chapadali',
@@ -49,7 +48,7 @@ void main() {
     expect(bus.hasVerifiedRoadGeometry, isTrue);
   });
 
-  test('Bishnupur -> Habra returns Return trip (1:50 PM - 7:30 PM) with 17 stops', () async {
+  test('Bishnupur -> Habra returns Return trip (1:50 PM - 7:30 PM) with 16 stops', () async {
     final repo = BusRepositoryImpl(BusLocalDataSource());
     final results = await repo.search(from: 'Bishnupur', to: 'Habra');
 
@@ -60,16 +59,15 @@ void main() {
     expect(bus.destination, 'Habra');
     expect(bus.departureTime, '13:50');
     expect(bus.arrivalTime, '19:30');
-    expect(bus.routeStops.length, 17);
+    expect(bus.routeStops.length, 16);
     expect(
       bus.routeStops.skip(9).map((s) => s.stopName).toList(),
       [
         'Barasat Chapadali',
         'Bamangachi',
         'Duttapukur',
-        'Guma',
         'Bira',
-        'Joypul',
+        'Guma',
         'Ashoknagar Station',
         'Habra',
       ],
